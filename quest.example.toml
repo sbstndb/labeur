@@ -1,0 +1,10 @@
+sujet = "À technologie fixée et travail utile égal, quelles transformations mathématiques aident encore après le coût de représentation, de conversion, de mouvement des données, de contrôle et de vérification ?"
+interdits = []
+budget_heures = 48
+creneaux_gpu = ["01:00-08:00"]
+validation_humaine = ["cadrage", "acceptation"]
+
+[capacites]
+lean = true
+replication = true
+relecture_aveugle = true

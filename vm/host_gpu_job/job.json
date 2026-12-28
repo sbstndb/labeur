@@ -1,0 +1,5 @@
+{
+  "commande": ["/home/sbstndbs/.venv/bin/python", "check.py"],
+  "vram_mio": 512,
+  "delai_s": 120
+}

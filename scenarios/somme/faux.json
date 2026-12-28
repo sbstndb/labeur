@@ -1,0 +1,26 @@
+{
+  "accepter_cadrage": true,
+  "etapes": [
+    {
+      "op": "cadrer",
+      "claims": [
+        {"statement": "la somme des entiers de 1 à 10 vaut 54", "kind": "conjecture"}
+      ]
+    },
+    {"op": "choisir", "claim": "c0001"},
+    {
+      "op": "geler",
+      "claim": "c0001",
+      "protocole": {
+        "prediction": "la somme vaut 54",
+        "controles": "calcul direct",
+        "regle": "égalité exacte",
+        "effet_minimum": 0,
+        "commande": ["python3", "mesure.py"],
+        "attendu": 54,
+        "tolerance": 0
+      }
+    },
+    {"op": "confirmer", "claim": "c0001", "secondes": 1}
+  ]
+}

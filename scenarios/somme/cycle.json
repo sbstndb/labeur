@@ -1,0 +1,29 @@
+{
+  "accepter_cadrage": true,
+  "etapes": [
+    {
+      "op": "cadrer",
+      "claims": [
+        {"statement": "la somme des entiers de 1 à 10 vaut 55", "kind": "conjecture"}
+      ]
+    },
+    {"op": "choisir", "claim": "c0001"},
+    {"op": "explorer", "claim": "c0001", "artefact": "note.txt", "recit": "essai exploratoire", "secondes": 1},
+    {
+      "op": "geler",
+      "claim": "c0001",
+      "protocole": {
+        "prediction": "la somme vaut 55",
+        "controles": "calcul direct",
+        "regle": "égalité exacte",
+        "effet_minimum": 0,
+        "commande": ["python3", "mesure.py"],
+        "attendu": 55,
+        "tolerance": 0
+      }
+    },
+    {"op": "confirmer", "claim": "c0001", "secondes": 1},
+    {"op": "auditer", "claim": "c0001", "secondes": 1},
+    {"op": "repliquer", "claim": "c0001", "secondes": 1}
+  ]
+}

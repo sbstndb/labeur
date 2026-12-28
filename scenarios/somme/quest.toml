@@ -1,0 +1,10 @@
+sujet = "La somme des entiers de 1 à 10 vaut-elle 55 ?"
+interdits = []
+budget_heures = 1
+creneaux_gpu = []
+validation_humaine = ["cadrage"]
+
+[capacites]
+lean = true
+replication = true
+relecture_aveugle = true
