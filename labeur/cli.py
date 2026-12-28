@@ -169,6 +169,7 @@ def _add_quest_parser(sub) -> None:
     run.add_argument("config", type=Path)
     run.add_argument("script", type=Path)
     run.add_argument("--work", type=Path, required=True)
+    run.add_argument("--vm", action="store_true", help="confirmer, auditer et répliquer dans une VM d'audit neuve")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -222,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
         return _run_gpu(args, home)
     if args.cmd == "quest":
         try:
-            result = run_script(home / "quest", args.config, args.script, args.work)
+            result = run_script(home / "quest", args.config, args.script, args.work, vm=args.vm)
         except QuestError as exc:
             print(exc, file=sys.stderr)
             return 2

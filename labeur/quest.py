@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 import tomllib
@@ -135,23 +136,23 @@ class Quest:
         self._save()
         return proto_id
 
-    def confirm(self, claim_id: str, cwd: Path, seconds: float = 1) -> dict:
+    def confirm(self, claim_id: str, cwd: Path, seconds: float = 1, vm: str | None = None) -> dict:
         proto = self._protocol(claim_id)
         self._charge("reserve", seconds)
-        measured = self._measure(proto["spec"]["commande"], cwd)
+        measured = self._measure(proto["spec"]["commande"], cwd, vm)
         digest = self._record(claim_id, "confirmation", measured)
         self._decide(claim_id, proto["spec"], measured, digest, "confirmee")
         self.state["phase"] = "audit"
         self._save()
         return measured
 
-    def audit(self, claim_id: str, cwd: Path, seconds: float = 1) -> dict:
+    def audit(self, claim_id: str, cwd: Path, seconds: float = 1, vm: str | None = None) -> dict:
         proto = self._protocol(claim_id)
         self._charge("reserve", seconds)
         findings = self.kernel.check()
         if findings:
             raise QuestError("archive incohérente : " + ", ".join(f.code for f in findings))
-        measured = self._measure(proto["spec"]["commande"], cwd)
+        measured = self._measure(proto["spec"]["commande"], cwd, vm)
         digest = self._record(claim_id, "audit", measured)
         claim = self.kernel._claim(claim_id)
         if claim["state"] == "soutenue" and not self._agrees(proto["spec"], measured):
@@ -160,13 +161,13 @@ class Quest:
         self._save()
         return measured
 
-    def replicate(self, claim_id: str, cwd: Path, seconds: float = 1) -> dict:
+    def replicate(self, claim_id: str, cwd: Path, seconds: float = 1, vm: str | None = None) -> dict:
         if not self.config["replication"]:
             raise QuestError("la réplication est désactivée")
         proto = self._protocol(claim_id)
         self._charge("reserve", seconds)
         # Le réplicateur ne reçoit que le protocole.
-        measured = self._measure(proto["spec"]["commande"], cwd)
+        measured = self._measure(proto["spec"]["commande"], cwd, vm)
         digest = self._record(claim_id, "replication", measured)
         claim = self.kernel._claim(claim_id)
         if claim["state"] != "soutenue":
@@ -263,17 +264,41 @@ class Quest:
             raise QuestError("aucun protocole gelé")
         return proto
 
-    def _measure(self, command: list[str], cwd: Path) -> dict:
-        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=120)
-        if done.returncode:
-            raise QuestError(done.stderr.strip() or f"commande échouée ({done.returncode})")
+    def _measure(self, command: list[str], cwd: Path, vm: str | None = None) -> dict:
+        if vm is None:
+            done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=120)
+            stdout, stderr, code = done.stdout, done.stderr, done.returncode
+        else:
+            stdout, stderr, code = self._measure_in_vm(command, cwd, vm)
+        if code:
+            raise QuestError(stderr.strip() or f"commande échouée ({code})")
         try:
-            measured = json.loads(done.stdout)
+            measured = json.loads(stdout)
         except json.JSONDecodeError as exc:
             raise QuestError("la commande doit écrire un objet JSON") from exc
         if "valeur" not in measured:
             raise QuestError("la mesure doit contenir valeur")
         return measured
+
+    def _measure_in_vm(self, command: list[str], cwd: Path, name: str) -> tuple[str, str, int]:
+        """Exécute la commande du protocole dans une VM d'audit neuve, puis la détruit."""
+        from labeur.vm import VMs
+
+        data = Path(os.environ.get("LABEUR_HOME", "/media/sbstndbs/JEUX/labeur-data"))
+        vms = VMs(data)
+        try:
+            vms.rm(name)
+        except Exception:
+            pass
+        vms.up(name, "audit")
+        try:
+            for path in sorted(Path(cwd).iterdir()):
+                if path.is_file():
+                    vms.push(name, path, f"/home/labeur/{path.name}")
+            remote = " ".join(command)
+            return vms.capture(name, f"cd /home/labeur && {remote}")
+        finally:
+            vms.rm(name)
 
     def _agrees(self, spec: dict, measured: dict) -> bool:
         return abs(float(measured["valeur"]) - float(spec["attendu"])) <= float(spec.get("tolerance", 0))
@@ -292,8 +317,9 @@ class Quest:
             self.kernel.refute(claim_id, [digest])
 
 
-def run_script(home: Path, config_path: Path, script_path: Path, work: Path) -> dict:
+def run_script(home: Path, config_path: Path, script_path: Path, work: Path, vm: bool = False) -> dict:
     quest = Quest(home, load_config(config_path))
+    guest = "audit" if vm else None
     script = json.loads(Path(script_path).read_text())
     log = []
     try:
@@ -310,11 +336,11 @@ def run_script(home: Path, config_path: Path, script_path: Path, work: Path) -> 
             elif op == "geler":
                 quest.freeze(step["claim"], step["protocole"])
             elif op == "confirmer":
-                log.append({"op": op, "mesure": quest.confirm(step["claim"], work, step.get("secondes", 1))})
+                log.append({"op": op, "mesure": quest.confirm(step["claim"], work, step.get("secondes", 1), guest)})
             elif op == "auditer":
-                log.append({"op": op, "mesure": quest.audit(step["claim"], work, step.get("secondes", 1))})
+                log.append({"op": op, "mesure": quest.audit(step["claim"], work, step.get("secondes", 1), guest)})
             elif op == "repliquer":
-                log.append({"op": op, "mesure": quest.replicate(step["claim"], work, step.get("secondes", 1))})
+                log.append({"op": op, "mesure": quest.replicate(step["claim"], work, step.get("secondes", 1), guest)})
             elif op == "theoreme":
                 quest.accept_theorem(step["claim"], work / step["preuve"])
             else:

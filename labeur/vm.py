@@ -167,6 +167,10 @@ class VMs:
             raise VMError(f"commande échouée dans {name} ({code})")
         return code
 
+    def capture(self, name: str, command: str) -> tuple[str, str, int]:
+        done = subprocess.run([*self._ssh(name), command], capture_output=True, text=True)
+        return done.stdout, done.stderr, done.returncode
+
     def shell(self, name: str) -> int:
         return subprocess.run(self._ssh(name)).returncode
 

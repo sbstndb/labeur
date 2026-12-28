@@ -17,3 +17,7 @@ if $L exec sys-audit 'grep -l 0x10de /sys/bus/pci/devices/*/vendor'; then echo "
 after=$(pgrep -x gnome-shell)
 [ "$before" = "$after" ]
 echo "audit VM : mesure 55, sans réseau, sans GPU, session hôte intacte"
+
+rm -rf /tmp/labeur-quest-vm
+uv run --quiet labeur --home /tmp/labeur-quest-vm quest run scenarios/somme/quest.toml scenarios/somme/cycle.json --work scenarios/somme --vm | grep -q '"evidence_level": "repliquee"'
+echo "cycle : confirmé, audité et répliqué dans une VM d'audit neuve"
